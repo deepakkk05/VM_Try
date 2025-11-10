@@ -294,16 +294,16 @@ with gr.Blocks(title="Insurance Document Classifier", theme=gr.themes.Soft()) as
         )
     
     # Examples
-    # gr.Markdown("## 📁 Example Documents")
-    # gr.Examples(
-    #     examples=[
-    #         ["data/sample_documents/claim_form.pdf"],
-    #         ["data/sample_documents/invoice.pdf"],
-    #         ["data/sample_documents/inspection_report.pdf"]
-    #     ],
-    #     inputs=file_input,
-    #     label="Try these examples (if available)"
-    # )
+    gr.Markdown("## 📁 Example Documents")
+    gr.Examples(
+        examples=[
+            ["data/sample_documents/claim_form.pdf"],
+            ["data/sample_documents/invoice.pdf"],
+            ["data/sample_documents/inspection_report.pdf"]
+        ],
+        inputs=file_input,
+        label="Try these examples (if available)"
+    )
     
     # Event handler
     classify_btn.click(

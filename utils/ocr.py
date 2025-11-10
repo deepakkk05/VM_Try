@@ -35,9 +35,6 @@ class DocumentOCR:
         self.ocr = PaddleOCR(
             use_angle_cls=use_angle_cls,
             lang=lang,
-            det_db_thresh=det_db_thresh,
-            det_db_box_thresh=det_db_box_thresh
-           
             
         )
         print(f"✓ PaddleOCR initialized (lang={lang})")
@@ -63,7 +60,7 @@ class DocumentOCR:
         img_array = np.array(image)
         
         # Run OCR
-        result = self.ocr.ocr(img_array)
+        result = self.ocr.ocr(img_array, cls=True)
         
         if result is None or len(result) == 0 or result[0] is None:
             return [], []
