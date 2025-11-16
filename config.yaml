@@ -1,20 +1,34 @@
+# ============================================================================
+# IMPROVED CONFIGURATION FILE
+# Updated to match all architectural improvements
+# ============================================================================
+
 # Model Configuration
 models:
   layoutlmv3:
     name: "microsoft/layoutlmv3-base"
-    hidden_size: 768
-    max_length: 512
-    image_size: 224
+    hidden_size: 768  # LayoutLMv3 output dimension
+    max_length: 512   # Maximum sequence length
+    image_size: 224   # Input image size for vision encoder
+    freeze_on_init: true  # Freeze during initial training
   
   aggregator:
-    name: "sentence-transformers/all-MiniLM-L6-v2"
-    hidden_size: 384
-    max_pages: 50
+    # CRITICAL CHANGE: Using custom transformer instead of MiniLM
+    # The "name" field is now ignored - we use PyTorch native transformer
+    name: "custom_transformer"  # Updated to reflect architecture change
+    input_dim: 768    # Must match LayoutLMv3 hidden_size
+    hidden_size: 768  # CHANGED from 384 to 768 (no dimensionality reduction)
+    max_pages: 50     # Maximum pages per document
+    num_layers: 4     # Number of transformer layers
+    num_heads: 8      # Number of attention heads
+    dim_feedforward: 2048  # Feedforward dimension
+    dropout: 0.1      # Dropout rate
   
   classifier:
-    input_dim: 384
-    hidden_dim: 128
-    dropout: 0.1
+    input_dim: 768    # CHANGED from 384 to 768 (matches aggregator output)
+    hidden_dim: 256   # CHANGED from 128 to 256 (deeper network)
+    dropout: 0.3      # CHANGED from 0.1 to 0.3 (better regularization)
+
 
 # Document Classes
 classes:
@@ -22,35 +36,190 @@ classes:
   - "Inspection Report"
   - "Invoice"
 
+
 # Processing Parameters
 preprocessing:
-  pdf_dpi: 300
-  max_pages: 20
-  image_format: "RGB"
-  enhance: true
-  
-ocr:
-  use_angle_cls: true
-  lang: "en"
-  det_db_thresh: 0.3
-  det_db_box_thresh: 0.6
+  pdf_dpi: 300            # DPI for PDF conversion (200-300 recommended)
+  max_pages: 20           # Maximum pages to process
+  image_format: "RGB"     # Output format
+  enhance: false          # CHANGED to false (LayoutLMv3 works better with minimal processing)
+  enhancement_level: "light"  # Options: "none", "light", "moderate", "aggressive"
 
-# Explainability
+
+# OCR Configuration
+ocr:
+  use_angle_cls: true     # Enable text rotation detection
+  lang: "en"              # Language (en, ch, fr, de, etc.)
+  det_db_thresh: 0.3      # Detection threshold (lower = more sensitive)
+  det_db_box_thresh: 0.6  # Box threshold
+  use_gpu: false          # Auto-detected based on device
+  show_log: false         # Show PaddleOCR debug logs
+  min_confidence: 0.5     # Minimum OCR confidence threshold
+  enable_mkldnn: false    # CPU optimization (can cause issues on some systems)
+  cpu_threads: 10         # Number of CPU threads for OCR
+
+
+# Explainability Settings
 explainability:
-  attention_rollout: true
-  gradcam: true
-  page_importance: true
-  heatmap_alpha: 0.4
-  top_k_features: 10
+  attention_rollout: true     # Compute attention rollout
+  gradcam: false              # GradCAM (not implemented yet)
+  page_importance: true       # Compute page importance scores
+  heatmap_alpha: 0.4          # Transparency for heatmap overlays (0.0-1.0)
+  top_k_features: 10          # Number of top features to highlight
+  colormap: "viridis"         # Matplotlib colormap (viridis, jet, hot, etc.)
+
 
 # Confidence Thresholds
 confidence:
-  high: 0.85
-  medium: 0.65
-  low: 0.45
+  high: 0.85      # High confidence threshold
+  medium: 0.65    # Medium confidence threshold (used as default)
+  low: 0.45       # Low confidence threshold
+  very_low: 0.25  # Very low confidence threshold
+
+
+# Training Configuration (for future use)
+training:
+  batch_size: 4           # Batch size for training
+  learning_rate: 0.0001   # Initial learning rate
+  num_epochs: 10          # Number of training epochs
+  warmup_steps: 500       # Learning rate warmup steps
+  weight_decay: 0.01      # Weight decay for regularization
+  gradient_clip: 1.0      # Gradient clipping value
+  
+  # Optimizer settings
+  optimizer: "adamw"      # Optimizer type
+  scheduler: "linear"     # LR scheduler type
+  
+  # Early stopping
+  early_stopping_patience: 3  # Epochs without improvement before stopping
+  early_stopping_delta: 0.001 # Minimum improvement threshold
+  
+  # Checkpointing
+  save_best_only: true    # Only save best model
+  checkpoint_dir: "checkpoints"
+  
+  # Loss configuration
+  loss_function: "cross_entropy"  # Loss function
+  class_weights: null     # Optional class weights for imbalanced data
+  label_smoothing: 0.0    # Label smoothing factor
+
+
+# Data Configuration
+data:
+  train_split: 0.8        # Training data ratio
+  val_split: 0.1          # Validation data ratio
+  test_split: 0.1         # Test data ratio
+  shuffle: true           # Shuffle data
+  random_seed: 42         # Random seed for reproducibility
+  
+  # Data augmentation (for training)
+  augmentation:
+    enabled: false        # Enable augmentation
+    rotation_range: 5     # Random rotation (degrees)
+    brightness_range: 0.1 # Random brightness adjustment
+    contrast_range: 0.1   # Random contrast adjustment
+
 
 # Output Settings
 output:
-  save_visualizations: true
-  save_dir: "outputs"
-  return_all_scores: true
+  save_visualizations: true   # Save visualizations to disk
+  save_dir: "outputs"         # Output directory
+  return_all_scores: true     # Return all class scores
+  log_level: "INFO"           # Logging level (DEBUG, INFO, WARNING, ERROR)
+  
+  # Visualization settings
+  visualization:
+    save_heatmaps: true       # Save attention heatmaps
+    save_charts: true         # Save importance charts
+    image_format: "png"       # Output image format
+    dpi: 150                  # DPI for saved images
+    max_width: 1200           # Maximum image width
+
+
+# Deployment Settings
+deployment:
+  model_checkpoint: "checkpoints/best_model.pth"  # Path to trained model
+  cache_models: true          # Cache downloaded models
+  use_fp16: false             # Use half-precision (faster, less memory)
+  batch_inference: false      # Process multiple documents in batch
+  max_batch_size: 4           # Maximum batch size for inference
+
+
+# System Settings
+system:
+  num_workers: 4              # Number of data loading workers
+  pin_memory: true            # Pin memory for faster GPU transfer
+  deterministic: false        # Deterministic mode (slower but reproducible)
+  benchmark: true             # CUDNN benchmark mode (faster but uses more memory)
+
+
+# Logging and Monitoring
+logging:
+  log_to_file: true           # Save logs to file
+  log_file: "logs/app.log"    # Log file path
+  log_format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  
+  # Metrics to track
+  track_metrics:
+    - "accuracy"
+    - "precision"
+    - "recall"
+    - "f1_score"
+    - "confusion_matrix"
+
+
+# Advanced Settings
+advanced:
+  # Memory management
+  clear_cache_after_inference: true  # Clear GPU cache after each inference
+  max_memory_mb: 4096                # Maximum memory usage (MB)
+  
+  # Performance optimization
+  compile_model: false               # Use torch.compile (PyTorch 2.0+)
+  use_channels_last: false           # Use channels-last memory format
+  
+  # Error handling
+  retry_on_failure: true             # Retry failed operations
+  max_retries: 3                     # Maximum retry attempts
+  retry_delay: 1.0                   # Delay between retries (seconds)
+  
+  # Feature flags
+  enable_experimental_features: false
+  enable_debug_mode: false
+
+
+# Notes and Documentation
+notes: |
+  CRITICAL CHANGES FROM ORIGINAL:
+  
+  1. Aggregator Configuration:
+     - Changed from pretrained MiniLM to custom PyTorch transformer
+     - Hidden size increased from 384 to 768 (no dimensionality reduction)
+     - Added num_layers, num_heads, dim_feedforward parameters
+  
+  2. Classifier Configuration:
+     - Input dimension changed from 384 to 768
+     - Hidden dimension increased from 128 to 256
+     - Dropout increased from 0.1 to 0.3
+  
+  3. Preprocessing:
+     - Image enhancement disabled by default (enhance: false)
+     - Added enhancement_level parameter for fine control
+  
+  4. OCR:
+     - Added min_confidence parameter
+     - Added show_log and cpu_threads parameters
+  
+  5. New Sections:
+     - Training configuration
+     - Data configuration
+     - Deployment settings
+     - System settings
+     - Logging and monitoring
+     - Advanced settings
+  
+  These changes ensure the configuration matches the improved architecture
+  that fixes the untrained model and dimension mismatch issues.
+
+version: "2.0.0"
+last_updated: "2025-01-13"
